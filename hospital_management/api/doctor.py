@@ -1,0 +1,99 @@
+import frappe
+from frappe import _
+
+
+@frappe.whitelist(allow_guest=True)
+def get_all_doctors(status="Active"):
+    """Get list of all doctors"""
+    try:
+        filters = {}
+        if status:
+            filters["status"] = status
+
+        doctors = frappe.get_all(
+            "Doctor",
+            filters=filters,
+            fields=[
+                "name", "doctor_name", "specialization", "department",
+                "phone", "email", "consultation_fee", "qualification",
+                "experience_years", "status"
+            ],
+            order_by="doctor_name asc"
+        )
+        return {"success": True, "data": doctors, "count": len(doctors)}
+    except Exception as e:
+        frappe.log_error(frappe.get_traceback(), "Get All Doctors Error")
+        return {"success": False, "error": str(e)}
+
+
+@frappe.whitelist(allow_guest=True)
+def get_doctor_details(doctor):
+    """Get full doctor details"""
+    try:
+        doc = frappe.get_doc("Doctor", doctor)
+        return {"success": True, "data": doc.as_dict()}
+    except frappe.DoesNotExistError:
+        return {"success": False, "error": "Doctor not found"}
+    except Exception as e:
+        frappe.log_error(frappe.get_traceback(), "Get Doctor Details Error")
+        return {"success": False, "error": str(e)}
+
+
+@frappe.whitelist(allow_guest=True)
+def create_doctor(doctor_name, specialization, department, phone,
+                  email=None, consultation_fee=0,
+                  qualification=None, experience_years=None):
+    """Create a new doctor"""
+    try:
+        doc = frappe.new_doc("Doctor")
+        doc.doctor_name = doctor_name
+        doc.specialization = specialization
+        doc.department = department
+        doc.phone = phone
+        doc.email = email
+        doc.consultation_fee = consultation_fee
+        doc.qualification = qualification
+        doc.experience_years = experience_years
+        doc.status = "Active"
+        doc.insert(ignore_permissions=True)
+        frappe.db.commit()
+        return {"success": True, "data": doc.as_dict(), "message": "Doctor created"}
+    except Exception as e:
+        frappe.db.rollback()
+        frappe.log_error(frappe.get_traceback(), "Create Doctor Error")
+        return {"success": False, "error": str(e)}
+
+
+@frappe.whitelist(allow_guest=True)
+def update_doctor(doctor, **kwargs):
+    """Update doctor details"""
+    try:
+        doc = frappe.get_doc("Doctor", doctor)
+        allowed_fields = [
+            "doctor_name", "specialization", "department", "phone",
+            "email", "consultation_fee", "qualification",
+            "experience_years", "status"
+        ]
+        for field in allowed_fields:
+            if field in kwargs and kwargs[field] is not None:
+                setattr(doc, field, kwargs[field])
+        doc.save(ignore_permissions=True)
+        frappe.db.commit()
+        return {"success": True, "data": doc.as_dict(), "message": "Doctor updated"}
+    except Exception as e:
+        frappe.db.rollback()
+        return {"success": False, "error": str(e)}
+
+
+@frappe.whitelist(allow_guest=True)
+def get_doctors_by_department(department):
+    """Get doctors filtered by department"""
+    try:
+        doctors = frappe.get_all(
+            "Doctor",
+            filters={"department": department, "status": "Active"},
+            fields=["name", "doctor_name", "specialization", "consultation_fee"]
+        )
+        return {"success": True, "data": doctors}
+    except Exception as e:
+        return {"success": False, "error": str(e)}
